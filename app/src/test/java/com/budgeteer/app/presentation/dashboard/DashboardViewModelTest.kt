@@ -2,12 +2,15 @@ package com.budgeteer.app.presentation.dashboard
 
 import com.budgeteer.app.domain.model.Category
 import com.budgeteer.app.domain.model.CategoryType
+import com.budgeteer.app.domain.model.CurrencyCode
+import com.budgeteer.app.domain.model.CurrencyRate
 import com.budgeteer.app.domain.model.Money
 import com.budgeteer.app.domain.model.MonthlyBudget
 import com.budgeteer.app.domain.model.SavingsTransfer
 import com.budgeteer.app.domain.model.Transaction
 import com.budgeteer.app.domain.model.UserSettings
 import com.budgeteer.app.domain.repository.CategoryRepository
+import com.budgeteer.app.domain.repository.CurrencyRateRepository
 import com.budgeteer.app.domain.repository.MonthlyBudgetRepository
 import com.budgeteer.app.domain.repository.SavingsTransferRepository
 import com.budgeteer.app.domain.repository.TransactionRepository
@@ -27,6 +30,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Before
 import org.junit.Test
 import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -88,6 +93,16 @@ class DashboardViewModelTest {
         override suspend fun saveUserSettings(settings: UserSettings) { this.settings = settings }
     }
 
+    private class FakeCurrencyRateRepository : CurrencyRateRepository {
+        var rates = listOf(CurrencyRate(1L, CurrencyCode.EUR, CurrencyCode.USD, BigDecimal("1.0850"), LocalDate.now(), "ECB", Instant.now()))
+        override suspend fun getLatestRate(baseCurrency: CurrencyCode, quoteCurrency: CurrencyCode): CurrencyRate? = rates.find { it.quoteCurrency == quoteCurrency }
+        override fun observeLatestRate(baseCurrency: CurrencyCode, quoteCurrency: CurrencyCode): Flow<CurrencyRate?> = flowOf(rates.find { it.quoteCurrency == quoteCurrency })
+        override fun observeAllRates(): Flow<List<CurrencyRate>> = flowOf(rates)
+        override suspend fun saveRates(rates: List<CurrencyRate>) {}
+        override suspend fun resolveHistoricalRate(baseCurrency: CurrencyCode, quoteCurrency: CurrencyCode, date: LocalDate): CurrencyRate? = rates.find { it.quoteCurrency == quoteCurrency }
+        override suspend fun refreshLatestRates(baseCurrency: CurrencyCode): Result<List<CurrencyRate>> = Result.success(rates)
+    }
+
     private lateinit var viewModel: DashboardViewModel
 
     @Before
@@ -98,10 +113,11 @@ class DashboardViewModelTest {
         val savingsRepo = FakeSavingsTransferRepository()
         val catRepo = FakeCategoryRepository()
         val settingsRepo = FakeUserSettingsRepository()
+        val currencyRateRepo = FakeCurrencyRateRepository()
         val changeBudget = ChangeMonthlyBudgetUseCase()
 
         viewModel = DashboardViewModel(
-            budgetRepo, txRepo, savingsRepo, catRepo, settingsRepo, changeBudget
+            budgetRepo, txRepo, savingsRepo, catRepo, settingsRepo, currencyRateRepo, changeBudget
         )
     }
 

@@ -23,15 +23,29 @@ data class CurrencyCode(val value: String) {
                 val digits = currency.defaultFractionDigits
                 if (digits >= 0) digits else 2
             } catch (e: IllegalArgumentException) {
-                2 // Default fallback for custom 3-letter currency codes
+                2
             }
         }
 
     companion object {
         val EUR = CurrencyCode("EUR")
         val USD = CurrencyCode("USD")
-        val BGN = CurrencyCode("BGN")
+        val GBP = CurrencyCode("GBP")
         val JPY = CurrencyCode("JPY")
+        val CAD = CurrencyCode("CAD")
+        val AUD = CurrencyCode("AUD")
+        val CHF = CurrencyCode("CHF")
         val BHD = CurrencyCode("BHD")
+
+        val supportedCurrencies = listOf(EUR, USD, GBP, JPY, CAD, AUD, CHF)
+
+        fun fromCode(code: String): CurrencyCode? {
+            return try {
+                val upper = code.trim().uppercase(Locale.ROOT)
+                CurrencyCode(upper)
+            } catch (e: Exception) {
+                null
+            }
+        }
     }
 }

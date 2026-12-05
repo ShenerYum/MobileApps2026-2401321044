@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -52,7 +53,8 @@ fun SettingsScreen(
 
     SettingsContent(
         state = state,
-        onDisplayCurrencySelected = { viewModel.onDisplayCurrencySelected(it) }
+        onDisplayCurrencySelected = { viewModel.onDisplayCurrencySelected(it) },
+        onRefreshRates = { viewModel.onRefreshExchangeRates() }
     )
 }
 
@@ -60,7 +62,8 @@ fun SettingsScreen(
 @Composable
 fun SettingsContent(
     state: SettingsUiState,
-    onDisplayCurrencySelected: (CurrencyCode) -> Unit = {}
+    onDisplayCurrencySelected: (CurrencyCode) -> Unit = {},
+    onRefreshRates: () -> Unit = {}
 ) {
     Scaffold { innerPadding ->
         Column(
@@ -128,10 +131,19 @@ fun SettingsContent(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            Text(
-                text = "Cached Currency Exchange Rates",
-                style = MaterialTheme.typography.titleLarge
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Cached Exchange Rates",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(onClick = onRefreshRates) {
+                    Text("Refresh Rates")
+                }
+            }
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -156,10 +168,17 @@ fun SettingsContent(
                                     .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "${rate.baseCurrency.code} / ${rate.quoteCurrency.code}",
-                                    style = MaterialTheme.typography.titleMedium
-                                )
+                                Column {
+                                    Text(
+                                        text = "${rate.baseCurrency.code} / ${rate.quoteCurrency.code}",
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    Text(
+                                        text = "Source: ${rate.provider} • Date: ${rate.rateDate}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Spacer(modifier = Modifier.weight(1f))
                                 Text(
                                     text = rate.rate.toPlainString(),
@@ -190,7 +209,7 @@ fun SettingsScreenPreview() {
                         quoteCurrency = CurrencyCode.USD,
                         rate = BigDecimal("1.0850"),
                         rateDate = LocalDate.of(2026, 3, 31),
-                        provider = "ECB",
+                        provider = "Frankfurter (ECB)",
                         fetchedAt = Instant.now()
                     )
                 )

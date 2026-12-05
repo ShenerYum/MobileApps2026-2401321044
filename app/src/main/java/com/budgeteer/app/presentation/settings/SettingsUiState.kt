@@ -10,7 +10,7 @@ data class SettingsUiState(
     val isLoading: Boolean = true,
     val userSettings: UserSettings = UserSettings(),
     val defaultBudgetUiModel: MoneyUiModel? = null,
-    val availableCurrencies: List<CurrencyCode> = listOf(CurrencyCode.EUR, CurrencyCode.USD, CurrencyCode.BGN, CurrencyCode.JPY, CurrencyCode.BHD),
+    val availableCurrencies: List<CurrencyCode> = CurrencyCode.supportedCurrencies,
     val cachedRates: List<CurrencyRate> = emptyList(),
     val errorMessage: UiText? = null
 )

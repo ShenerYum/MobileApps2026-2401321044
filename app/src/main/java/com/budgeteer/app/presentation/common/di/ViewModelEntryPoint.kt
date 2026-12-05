@@ -70,6 +70,7 @@ inline fun <reified VM : ViewModel> injectViewModel(): VM {
                         container.savingsTransferRepository,
                         container.categoryRepository,
                         container.userSettingsRepository,
+                        container.currencyRateRepository,
                         changeBudget
                     ) as T
                 }
@@ -83,6 +84,8 @@ inline fun <reified VM : ViewModel> injectViewModel(): VM {
                     TransactionsViewModel(
                         container.transactionRepository,
                         container.categoryRepository,
+                        container.userSettingsRepository,
+                        container.currencyRateRepository,
                         deleteTxWorkflow
                     ) as T
                 }
@@ -132,7 +135,11 @@ inline fun <reified VM : ViewModel> injectViewModel(): VM {
                     ) as T
                 }
                 modelClass.isAssignableFrom(SavingsViewModel::class.java) -> {
-                    SavingsViewModel(container.savingsTransferRepository) as T
+                    SavingsViewModel(
+                        container.savingsTransferRepository,
+                        container.userSettingsRepository,
+                        container.currencyRateRepository
+                    ) as T
                 }
                 modelClass.isAssignableFrom(CategoriesViewModel::class.java) -> {
                     CategoriesViewModel(container.categoryRepository) as T
