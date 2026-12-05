@@ -3,10 +3,10 @@ package com.budgeteer.app.presentation.dashboard
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.budgeteer.app.domain.calculator.BudgetCalculator
-import com.budgeteer.app.domain.model.Category
 import com.budgeteer.app.domain.model.MonthlyBudget
 import com.budgeteer.app.domain.model.Money
 import com.budgeteer.app.domain.repository.CategoryRepository
+import com.budgeteer.app.domain.repository.CurrencyRateRepository
 import com.budgeteer.app.domain.repository.MonthlyBudgetRepository
 import com.budgeteer.app.domain.repository.SavingsTransferRepository
 import com.budgeteer.app.domain.repository.TransactionRepository
@@ -30,6 +30,7 @@ class DashboardViewModel(
     private val savingsTransferRepository: SavingsTransferRepository,
     private val categoryRepository: CategoryRepository,
     private val userSettingsRepository: UserSettingsRepository,
+    private val currencyRateRepository: CurrencyRateRepository,
     private val changeMonthlyBudgetUseCase: ChangeMonthlyBudgetUseCase
 ) : ViewModel() {
 
@@ -53,17 +54,21 @@ class DashboardViewModel(
                         userSettingsRepository.observeUserSettings(),
                         categoryRepository.observeAllActiveCategories(),
                         savingsTransferRepository.observeTotalSavingsBalanceEur(),
+                        currencyRateRepository.observeAllRates(),
                         _isEditBudgetDialogOpen
-                    ) { settings, categories, savingsBalance, isEditOpen ->
-                        Tuple4(settings, categories, savingsBalance, isEditOpen)
+                    ) { settings, categories, savingsBalance, rates, isEditOpen ->
+                        Tuple5(settings, categories, savingsBalance, rates, isEditOpen)
                     }
-                ) { budgetNullable, txs, (settings, categories, savingsBalance, isEditOpen) ->
+                ) { budgetNullable, txs, (settings, categories, savingsBalance, rates, isEditOpen) ->
                     val budget = budgetNullable ?: MonthlyBudget(
                         period = month,
                         baseBudgetEur = settings.defaultMonthlyBudgetEur
                     )
                     val summary = BudgetCalculator.createMonthlySummary(budget, txs)
                     val categoryMap = categories.associateBy { it.id }
+
+                    val displayCurrency = settings.displayCurrency
+                    val displayRate = rates.find { it.quoteCurrency == displayCurrency }?.rate
 
                     val recentTxUiModels = txs.take(5).map { tx ->
                         val cat = categoryMap[tx.categoryId]
@@ -72,7 +77,12 @@ class DashboardViewModel(
                             description = tx.description,
                             categoryName = cat?.name ?: "Uncategorized",
                             categoryColorHex = cat?.colorHex ?: "#888888",
-                            amountUiModel = MoneyFormatter.toUiModel(tx.signedBaseValueEur, showExplicitPlusSign = true),
+                            amountUiModel = MoneyFormatter.toUiModel(
+                                money = tx.signedBaseValueEur,
+                                displayCurrency = displayCurrency,
+                                displayRate = displayRate,
+                                showExplicitPlusSign = true
+                            ),
                             type = tx.type,
                             timestamp = tx.timestamp
                         )
@@ -81,14 +91,14 @@ class DashboardViewModel(
                     DashboardUiState(
                         isLoading = false,
                         selectedMonth = month,
-                        displayCurrency = settings.displayCurrency,
+                        displayCurrency = displayCurrency,
                         monthlySummary = summary,
-                        baseBudgetUiModel = MoneyFormatter.toUiModel(summary.baseBudgetEur),
-                        currentBudgetUiModel = MoneyFormatter.toUiModel(summary.currentBudgetEur),
-                        totalIncomeUiModel = MoneyFormatter.toUiModel(summary.totalIncomeEur, showExplicitPlusSign = true),
-                        totalExpensesUiModel = MoneyFormatter.toUiModel(summary.totalExpensesEur),
-                        savedAmountUiModel = MoneyFormatter.toUiModel(summary.savedAmountEur, showExplicitPlusSign = true),
-                        savingsBalanceUiModel = MoneyFormatter.toUiModel(savingsBalance),
+                        baseBudgetUiModel = MoneyFormatter.toUiModel(summary.baseBudgetEur, displayCurrency, displayRate),
+                        currentBudgetUiModel = MoneyFormatter.toUiModel(summary.currentBudgetEur, displayCurrency, displayRate),
+                        totalIncomeUiModel = MoneyFormatter.toUiModel(summary.totalIncomeEur, displayCurrency, displayRate, showExplicitPlusSign = true),
+                        totalExpensesUiModel = MoneyFormatter.toUiModel(summary.totalExpensesEur, displayCurrency, displayRate),
+                        savedAmountUiModel = MoneyFormatter.toUiModel(summary.savedAmountEur, displayCurrency, displayRate, showExplicitPlusSign = true),
+                        savingsBalanceUiModel = MoneyFormatter.toUiModel(savingsBalance, displayCurrency, displayRate),
                         recentTransactions = recentTxUiModels,
                         isEditBudgetDialogOpen = isEditOpen
                     )
@@ -144,10 +154,11 @@ class DashboardViewModel(
         }
     }
 
-    private data class Tuple4<A, B, C, D>(
+    private data class Tuple5<A, B, C, D, E>(
         val first: A,
         val second: B,
         val third: C,
-        val fourth: D
+        val fourth: D,
+        val fifth: E
     )
 }

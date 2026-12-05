@@ -18,6 +18,9 @@ interface CurrencyRateDao {
     @Query("SELECT * FROM currency_rates WHERE baseCurrency = :baseCurrency AND quoteCurrency = :quoteCurrency ORDER BY rateDate DESC, fetchedAtEpochMs DESC LIMIT 1")
     suspend fun getLatestRate(baseCurrency: String, quoteCurrency: String): CurrencyRateEntity?
 
+    @Query("SELECT * FROM currency_rates WHERE baseCurrency = :baseCurrency AND quoteCurrency = :quoteCurrency AND rateDate <= :rateDate ORDER BY rateDate DESC, fetchedAtEpochMs DESC LIMIT 1")
+    suspend fun getHistoricalRateOnOrBeforeDate(baseCurrency: String, quoteCurrency: String, rateDate: String): CurrencyRateEntity?
+
     @Query("SELECT * FROM currency_rates WHERE baseCurrency = :baseCurrency AND quoteCurrency = :quoteCurrency ORDER BY rateDate DESC, fetchedAtEpochMs DESC LIMIT 1")
     fun observeLatestRate(baseCurrency: String, quoteCurrency: String): Flow<CurrencyRateEntity?>
 
