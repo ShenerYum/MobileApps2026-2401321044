@@ -5,13 +5,16 @@ import androidx.lifecycle.viewModelScope
 import com.budgeteer.app.domain.model.Category
 import com.budgeteer.app.domain.model.CategoryType
 import com.budgeteer.app.domain.repository.CategoryRepository
-import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class CategoriesViewModel(
     private val categoryRepository: CategoryRepository
 ) : ViewModel() {
@@ -28,15 +31,20 @@ class CategoriesViewModel(
 
     private fun observeCategories() {
         viewModelScope.launch {
-            _selectedType.collect { type ->
-                categoryRepository.observeActiveCategoriesByType(type).collect { categories ->
-                    _uiState.value = CategoriesUiState(
-                        isLoading = false,
-                        selectedType = type,
-                        categories = categories,
-                        isAddCategoryDialogOpen = _isAddCategoryDialogOpen.value
-                    )
-                }
+            combine(
+                _selectedType.flatMapLatest { type ->
+                    categoryRepository.observeActiveCategoriesByType(type).map { categories -> Pair(type, categories) }
+                },
+                _isAddCategoryDialogOpen
+            ) { (type, categories), isAddOpen ->
+                CategoriesUiState(
+                    isLoading = false,
+                    selectedType = type,
+                    categories = categories,
+                    isAddCategoryDialogOpen = isAddOpen
+                )
+            }.collect { newState ->
+                _uiState.value = newState
             }
         }
     }
@@ -47,12 +55,10 @@ class CategoriesViewModel(
 
     fun onOpenAddCategoryDialog() {
         _isAddCategoryDialogOpen.value = true
-        _uiState.value = _uiState.value.copy(isAddCategoryDialogOpen = true)
     }
 
     fun onDismissAddCategoryDialog() {
         _isAddCategoryDialogOpen.value = false
-        _uiState.value = _uiState.value.copy(isAddCategoryDialogOpen = false)
     }
 
     fun onAddCategory(name: String, iconIdentifier: String, colorHex: String) {

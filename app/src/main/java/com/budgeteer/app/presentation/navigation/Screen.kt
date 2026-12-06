@@ -22,6 +22,7 @@ sealed class Screen(
     object Settings : Screen("settings", "Settings", Icons.Default.Settings)
 
     companion object {
-        val bottomNavScreens = listOf(Dashboard, Transactions, Analytics, Savings, Categories, Settings)
+        val bottomNavScreens = listOf(Dashboard, Transactions, Analytics, Savings, Categories)
+        val allScreens = listOf(Dashboard, Transactions, Analytics, Savings, Categories, Settings)
     }
 }
