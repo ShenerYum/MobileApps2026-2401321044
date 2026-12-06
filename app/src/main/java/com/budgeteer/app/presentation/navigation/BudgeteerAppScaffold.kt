@@ -2,8 +2,11 @@ package com.budgeteer.app.presentation.navigation
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -61,7 +64,7 @@ private fun MainNavigationScaffold() {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    val currentScreen = Screen.bottomNavScreens.find { it.route == currentRoute } ?: Screen.Dashboard
+    val currentScreen = Screen.allScreens.find { it.route == currentRoute } ?: Screen.Dashboard
 
     fun navigateToTab(route: String) {
         if (currentRoute != route) {
@@ -83,7 +86,18 @@ private fun MainNavigationScaffold() {
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                ),
+                actions = {
+                    if (currentRoute != Screen.Settings.route) {
+                        IconButton(onClick = { navigateToTab(Screen.Settings.route) }) {
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = "Settings",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
             )
         },
         bottomBar = {

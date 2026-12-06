@@ -1,5 +1,8 @@
 package com.budgeteer.app.presentation.transactions
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -7,12 +10,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -25,12 +32,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.budgeteer.app.domain.model.TransactionType
 import com.budgeteer.app.presentation.common.di.injectViewModel
+import com.budgeteer.app.presentation.common.formatting.DateFormatter
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,9 +53,43 @@ fun TransactionFormSheet(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
 
     LaunchedEffect(editingTransactionId) {
         viewModel.loadFormForTransaction(editingTransactionId)
+    }
+
+    val currentDateTime = state.selectedDateTime
+
+    val openDateTimePicker = {
+        var pickedDate = currentDateTime.toLocalDate()
+
+        val timePicker = TimePickerDialog(
+            context,
+            { _, hourOfDay, minute ->
+                val updatedDateTime = LocalDateTime.of(
+                    pickedDate,
+                    LocalTime.of(hourOfDay, minute)
+                )
+                viewModel.onDateTimeChanged(updatedDateTime)
+            },
+            currentDateTime.hour,
+            currentDateTime.minute,
+            true
+        )
+
+        val datePicker = DatePickerDialog(
+            context,
+            { _, year, month, dayOfMonth ->
+                pickedDate = LocalDate.of(year, month + 1, dayOfMonth)
+                timePicker.show()
+            },
+            currentDateTime.year,
+            currentDateTime.monthValue - 1,
+            currentDateTime.dayOfMonth
+        )
+
+        datePicker.show()
     }
 
     ModalBottomSheet(
@@ -128,6 +174,25 @@ fun TransactionFormSheet(
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Date & Time Picker Field
+            val formattedInstant = state.selectedDateTime.atZone(ZoneId.systemDefault()).toInstant()
+            OutlinedTextField(
+                value = DateFormatter.formatInstant(formattedInstant),
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Date & Time") },
+                trailingIcon = {
+                    IconButton(onClick = openDateTimePicker) {
+                        Icon(imageVector = Icons.Default.Schedule, contentDescription = "Select Date & Time")
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = openDateTimePicker)
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
 

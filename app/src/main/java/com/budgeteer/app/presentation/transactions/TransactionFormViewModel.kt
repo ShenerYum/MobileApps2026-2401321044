@@ -11,16 +11,14 @@ import com.budgeteer.app.domain.repository.TransactionRepository
 import com.budgeteer.app.domain.repository.UserSettingsRepository
 import com.budgeteer.app.domain.usecase.CreateTransactionWorkflowUseCase
 import com.budgeteer.app.domain.usecase.UpdateTransactionWorkflowUseCase
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
-import java.time.Instant
+import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.ZoneId
-import javax.inject.Inject
 
 class TransactionFormViewModel(
     private val categoryRepository: CategoryRepository,
@@ -36,19 +34,18 @@ class TransactionFormViewModel(
 
     fun loadFormForTransaction(editingTransactionId: Long?) {
         viewModelScope.launch {
-            val settings = userSettingsRepository.getUserSettings()
-
             if (editingTransactionId != null && editingTransactionId > 0L) {
                 val existing = transactionRepository.getTransactionById(editingTransactionId)
                 if (existing != null) {
                     _uiState.value = TransactionFormUiState(
                         isEditing = true,
                         transactionId = existing.id,
-                        amountInput = existing.enteredAmount.amount.toPlainString(),
-                        currencyCode = existing.enteredAmount.currency,
+                        amountInput = existing.baseValueEur.amount.toPlainString(),
+                        currencyCode = CurrencyCode.EUR,
                         selectedType = existing.type,
                         selectedCategoryId = existing.categoryId,
-                        descriptionInput = existing.description
+                        descriptionInput = existing.description,
+                        selectedDateTime = existing.timestamp.atZone(zoneId).toLocalDateTime()
                     )
                     loadCategoriesForType(existing.type)
                     return@launch
@@ -57,8 +54,9 @@ class TransactionFormViewModel(
 
             _uiState.value = TransactionFormUiState(
                 isEditing = false,
-                currencyCode = settings.displayCurrency,
-                selectedType = TransactionType.EXPENSE
+                currencyCode = CurrencyCode.EUR,
+                selectedType = TransactionType.EXPENSE,
+                selectedDateTime = LocalDateTime.now()
             )
             loadCategoriesForType(TransactionType.EXPENSE)
         }
@@ -97,6 +95,10 @@ class TransactionFormViewModel(
         _uiState.value = _uiState.value.copy(descriptionInput = description)
     }
 
+    fun onDateTimeChanged(dateTime: LocalDateTime) {
+        _uiState.value = _uiState.value.copy(selectedDateTime = dateTime)
+    }
+
     fun onSubmitForm(onSuccess: () -> Unit) {
         val state = _uiState.value
         val amountParsed = state.amountInput.toBigDecimalOrNull()
@@ -117,19 +119,19 @@ class TransactionFormViewModel(
                 val category = categoryRepository.getCategoryById(categoryId)
                     ?: throw IllegalArgumentException("Selected category not found")
 
-                val money = Money(amountParsed, state.currencyCode)
-                val now = Instant.now()
-                val period = YearMonth.from(now.atZone(zoneId))
+                val money = Money(amountParsed, CurrencyCode.EUR)
+                val transactionInstant = state.selectedDateTime.atZone(zoneId).toInstant()
+                val period = YearMonth.from(state.selectedDateTime)
 
                 val transaction = Transaction(
                     id = if (state.isEditing) state.transactionId else 0L,
                     enteredAmount = money,
                     type = state.selectedType,
-                    baseValueEur = Money.eur(amountParsed),
+                    baseValueEur = money,
                     exchangeRate = BigDecimal.ONE,
                     description = state.descriptionInput.ifBlank { category.name },
                     categoryId = categoryId,
-                    timestamp = now,
+                    timestamp = transactionInstant,
                     period = period
                 )
 
